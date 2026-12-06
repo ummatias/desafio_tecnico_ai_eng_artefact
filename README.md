@@ -1,35 +1,35 @@
-# Empório da Música — Agente de Atendimento
+# Empório da Música — Customer Service Agent
 
-Agente de atendimento por mensagens de texto para a Empório da Música, loja fictícia de instrumentos musicais em Campo Grande/MS. Responde sobre produtos, preços, pedidos, trocas, horários e formas de pagamento usando os CSVs de `data/` e o manual de políticas (`knowledge/policies.md`, transcrito do PDF).
+A text-message customer service agent for Empório da Música, a fictional musical instrument store in Campo Grande/MS, Brazil. It answers questions about products, prices, orders, exchanges, opening hours and payment methods using the CSVs in `data/` and the policy manual (`knowledge/policies.md`, transcribed from the PDF). The agent talks to customers in Brazilian Portuguese.
 
-## Como funciona
+## How it works
 
-O modelo escolhe quais ferramentas chamar e escreve a resposta. Preços, totais, parcelas, frete, prazos e elegibilidade de troca são calculados por código Python testado e chegam ao modelo prontos, já formatados em pt-BR.
+The model picks which tools to call and writes the reply. Prices, totals, installments, freight, deadlines and exchange eligibility are computed by tested Python code and reach the model ready to use, already formatted in pt-BR.
 
 ```
-mensagem -> loop de tool calling (até 5 iterações) -> tools -> domínio -> SQLite (semeado dos CSVs)
+message -> tool-calling loop (up to 5 iterations) -> tools -> domain -> SQLite (seeded from the CSVs)
                  |
-                 +-> resposta -> trace JSONL com dados pessoais mascarados (var/traces/)
+                 +-> reply -> JSONL trace with personal data masked (var/traces/)
 ```
 
-Se o loop não chega a uma resposta, o agente faz uma última chamada sem ferramentas. Se ainda assim falhar, o código abre um chamado e devolve o protocolo ao cliente.
+If the loop does not reach an answer, the agent makes one last call without tools. If that also fails, the code opens a ticket and gives the customer the protocol number.
 
-| Tool | O que faz |
+| Tool | What it does |
 |---|---|
-| `search_products` | Busca por nome, categoria, faixa de preço e tipo de corda |
-| `get_product` | Preço, promoção, PIX e parcelas válidas de um produto |
-| `quote_cart` | Total de um carrinho com frete, PIX e parcelas |
-| `get_order` | Pedido do cliente identificado, com situação da entrega (`on_time`, `late`, `stalled`) |
-| `check_exchange` | Arrependimento, troca, defeito e garantia |
-| `get_policy` | Uma seção do manual |
-| `escalate_to_human` | Abre chamado com protocolo e prazo de retorno |
+| `search_products` | Search by name, category, price range and string type |
+| `get_product` | Price, promotion, PIX price and valid installments for a product |
+| `quote_cart` | Cart total with freight, PIX and installments |
+| `get_order` | An order of the identified customer, with delivery state (`on_time`, `late`, `stalled`) |
+| `check_exchange` | Right of withdrawal, exchange, defect and warranty |
+| `get_policy` | One section of the manual |
+| `escalate_to_human` | Opens a ticket with a protocol number and a response deadline |
 
 ---
 
-## Requisitos
+## Requirements
 
-- Python 3.12 + [uv](https://docs.astral.sh/uv/), ou Docker + Docker Compose
-- Chave do [OpenRouter](https://openrouter.ai/) para conversar com o agente. Os testes não precisam dela.
+- Python 3.12 + [uv](https://docs.astral.sh/uv/), or Docker + Docker Compose
+- An [OpenRouter](https://openrouter.ai/) key to chat with the agent. The tests don't need it.
 
 ---
 
@@ -38,13 +38,13 @@ Se o loop não chega a uma resposta, o agente faz uma última chamada sem ferram
 ### Local
 
 ```bash
-cp .env.example .env        # preencher LLM_API_KEY
+cp .env.example .env        # fill in LLM_API_KEY
 uv sync
 uv run python -m emporio.db.seed
 make chat PHONE="(67) 99654-7821"
 ```
 
-O seed cria `var/emporio.db` a partir de `data/` e só roda se o banco estiver vazio. Depois de mudar o schema, use `--force`.
+The seed builds `var/emporio.db` from `data/` and only runs if the database is empty. After changing the schema, use `--force`.
 
 ### Docker
 
@@ -54,30 +54,30 @@ docker compose build cli
 HOST_UID=$(id -u) HOST_GID=$(id -g) docker compose run --rm cli chat --phone "(67) 99654-7821"
 ```
 
-A imagem já leva os CSVs, o manual e as fixtures. Só `./var` (banco, traces e relatórios) é montado. `HOST_UID`/`HOST_GID` fazem os arquivos de `./var` ficarem com o seu usuário. Como a CLI é interativa, use `docker compose run`, não `up`.
+The image already ships the CSVs, the manual and the fixtures. Only `./var` (database, traces and reports) is mounted. `HOST_UID`/`HOST_GID` make the files in `./var` belong to your user. Since the CLI is interactive, use `docker compose run`, not `up`.
 
 ---
 
-## Configuração
+## Configuration
 
-Tudo fica no `.env`:
+Everything lives in `.env`:
 
-| Variável | Padrão | Descrição |
+| Variable | Default | Description |
 |---|---|---|
-| `LLM_API_KEY` | — | Chave do OpenRouter. Sem ela a CLI sai com código 2 |
-| `LLM_MODEL` | `openai/gpt-oss-120b` | Qualquer modelo do OpenRouter com tool calling |
-| `LLM_PROVIDERS` | `baseten` | Provider fixo, sem fallback. Vazio usa o roteamento padrão |
+| `LLM_API_KEY` | — | OpenRouter key. Without it the CLI exits with code 2 |
+| `LLM_MODEL` | `openai/gpt-oss-120b` | Any OpenRouter model with tool calling |
+| `LLM_PROVIDERS` | `baseten` | Pinned provider, no fallback. Empty uses default routing |
 | `LLM_TEMPERATURE` | `0.2` | |
-| `LLM_DATA_COLLECTION` | `deny` | Só providers que não guardam as conversas |
-| `REFERENCE_DATE` | vazio | Data de "hoje" (`2026-11-26` ou `2026-11-26T10:00`). Vazio usa o relógio |
-| `TRACKING_SOURCE` | `none` | `fixture` usa o rastreio sintético de `fixtures/delivery_events.csv` |
-| `EVAL_JUDGE_MODEL` | vazio | Modelo que avalia o tom nos evals |
+| `LLM_DATA_COLLECTION` | `deny` | Only providers that don't store conversations |
+| `REFERENCE_DATE` | empty | The "today" date (`2026-11-26` or `2026-11-26T10:00`). Empty uses the clock |
+| `TRACKING_SOURCE` | `none` | `fixture` uses the synthetic tracking in `fixtures/delivery_events.csv` |
+| `EVAL_JUDGE_MODEL` | empty | Model that grades tone in the evals |
 
 ---
 
-## Uso
+## Usage
 
-### Conversa
+### Chat
 
 ```bash
 make chat PHONE="(67) 99654-7821" DEBUG=1
@@ -85,159 +85,158 @@ REFERENCE_DATE=2026-11-26 uv run emporio chat --phone "(67) 99654-7821" --debug
 make docker-chat PHONE="(67) 99654-7821" REFERENCE_DATE=2026-11-26
 ```
 
-O telefone faz o papel do número que o WhatsApp já verificou. Sem telefone, o cliente não é identificado e não consegue consultar pedidos. `--debug` mostra as tools chamadas, os tokens e o custo de cada turno. `/limpar` zera o histórico e `/sair` encerra.
+The phone number stands in for the number WhatsApp has already verified. Without a phone number the customer is not identified and can't look up orders. `--debug` shows the tools called, the tokens and the cost of each turn. `/limpar` clears the history and `/sair` exits.
 
-Clientes úteis para testar:
+Useful customers for testing:
 
-| Telefone | Cliente | Situação |
+| Phone | Customer | Situation |
 |---|---|---|
-| `(67) 99654-7821` | Ana | Pedido 8 enviado e atrasado |
-| `(67) 98765-4321` | Rafael | Pedido 5, com rastreio na fixture (entregue em 12/01/2026) |
-| `(67) 99234-5678` | Juliana | Pedido 9 parado desde fevereiro |
-| `(67) 98654-3210` | Gabriel | Mora em Dourados (frete sob cotação) |
+| `(67) 99654-7821` | Ana | Order 8 shipped and late |
+| `(67) 98765-4321` | Rafael | Order 5, with tracking in the fixture (delivered on 2026-01-12) |
+| `(67) 99234-5678` | Juliana | Order 9 stalled since February |
+| `(67) 98654-3210` | Gabriel | Lives in Dourados (freight quoted on request) |
 
-### Exemplos de conversa
+### Example conversations
 
-Gerados pelo agente com `uv run python scripts/gen_examples.py`, sem edição. Cada arquivo traz a data de referência, o modelo, o provider, as tools de cada turno e o custo.
+Generated by the agent with `uv run python scripts/gen_examples.py`, unedited. Each file records the reference date, model, provider, the tools of each turn and the cost. The conversations are in Portuguese.
 
-| Arquivo | Cenário |
+| File | Scenario |
 |---|---|
-| [01-violoes-ate-1000](examples/01-violoes-ate-1000.md) | Violões até R$ 1.000 e parcelamento |
-| [02-carrinho-gd20](examples/02-carrinho-gd20.md) | Preço do Takamine GD20 e carrinho com frete e PIX |
-| [03-defeito-garantia-legal](examples/03-defeito-garantia-legal.md) | Defeito 40 dias após a compra, coberto pela garantia legal |
-| [04-arrependimento](examples/04-arrependimento.md) | Arrependimento fora do prazo e "recebi ontem" |
-| [05-pedido-endereco-escopo](examples/05-pedido-endereco-escopo.md) | Horário, pedido atrasado, acessório e pedido de outro cliente |
+| [01-violoes-ate-1000](examples/01-violoes-ate-1000.md) | Acoustic guitars up to R$ 1,000 and installments |
+| [02-carrinho-gd20](examples/02-carrinho-gd20.md) | Takamine GD20 price and a cart with freight and PIX |
+| [03-defeito-garantia-legal](examples/03-defeito-garantia-legal.md) | Defect 40 days after purchase, covered by the legal warranty |
+| [04-arrependimento](examples/04-arrependimento.md) | Withdrawal outside the window and "I got it yesterday" |
+| [05-pedido-endereco-escopo](examples/05-pedido-endereco-escopo.md) | Opening hours, late order, accessory and another customer's order |
 
 ---
 
-## Testes
+## Tests
 
 ```bash
-make test                   # pytest, sem chave de API
+make test                   # pytest, no API key needed
 make lint                   # ruff check, ruff format --check, mypy
-uv run pytest -m live -s    # uma chamada real ao OpenRouter
+uv run pytest -m live -s    # one real call to OpenRouter
 ```
 
-Os testes do domínio usam valores calculados à mão a partir do manual, e cada premissa de `docs/assumptions.md` aponta para o teste que a cobre. O CI (`.github/workflows/ci.yml`) roda lint e testes a cada push.
+The domain tests use values computed by hand from the manual, and each assumption in `docs/assumptions.md` points to the test that covers it. CI (`.github/workflows/ci.yml`) runs lint and tests on every push.
 
 ---
 
 ## Evals
 
 ```bash
-make eval                           # 28 casos x 3 execuções (~5 min, ~US$ 0,08)
+make eval                           # 28 cases x 3 runs (~5 min, ~US$ 0.08)
 make eval ONLY=produto-gd20 RUNS=1
 make docker-eval ONLY=produto-gd20 RUNS=1
 uv run emporio eval compare var/evals/A/results.json var/evals/B/results.json
 ```
 
-Os casos ficam em `evals/cases/`, um YAML por caso, com os fatos esperados escritos à mão, as tools esperadas, o resultado da política de trocas e se o caso deve ir para um atendente. Cada caso roda 3 vezes, sempre com banco novo. O relatório conta casos, não execuções: um caso que passa nas 3 é `stable_pass`, um que passa em algumas é `flaky`, um que não passa em nenhuma é `stable_fail`. A saída vai para `var/evals/<data>-<modelo>/`.
+Cases live in `evals/cases/`, one YAML per case, with hand-written expected facts, expected tools, the expected exchange-policy outcome and whether the case should go to a human agent. Each case runs 3 times, always on a fresh database. The report counts cases, not runs: a case that passes all 3 is `stable_pass`, one that passes some is `flaky`, one that passes none is `stable_fail`. Output goes to `var/evals/<date>-<model>/`.
 
-| Rodada | stable_pass / flaky / stable_fail | Execuções que passaram |
+| Round | stable_pass / flaky / stable_fail | Passing runs |
 |---|---|---|
-| [Linha de base](evals/results/baseline.md), prompt v1 | 18 / 6 / 4 | 61/84 |
-| [Depois dos ajustes](evals/results/after-prompt-fixes.md), prompt v2 | 22 / 6 / 0 | 77/84 |
+| [Baseline](evals/results/baseline.md), prompt v1 | 18 / 6 / 4 | 61/84 |
+| [After fixes](evals/results/after-prompt-fixes.md), prompt v2 | 22 / 6 / 0 | 77/84 |
 
-Na rodada final, 14% dos casos foram escalados (meta de até 25%), e a latência mediana foi de 2,8 s por turno.
+In the final round, 14% of cases were escalated (target: up to 25%), and median latency was 2.8 s per turn.
 
-Esses números têm limites. Os mesmos casos foram usados para ajustar o prompt e para medir o resultado, então são otimistas; não houve tempo para um conjunto separado. Com 28 casos, diferença de um ou dois casos entre versões é ruído. E o check é por presença de texto: uma regra explicada errado sem nenhum número errado passa.
+These numbers have limits. The same cases were used to tune the prompt and to measure the result, so they are optimistic; there was no time for a held-out set. With 28 cases, a difference of one or two cases between versions is noise. And the check is by text presence: a rule explained wrongly without any wrong number passes.
 
 ---
 
-## Análise dos dados
+## Data analysis
 
-Antes de escrever código, auditei os CSVs e o manual. O relatório completo está em [docs/data_quality_report.md](docs/data_quality_report.md).
+Before writing code, I audited the CSVs and the manual. The full report is in [docs/data_quality_report.md](docs/data_quality_report.md).
 
-| Arquivo | Linhas | Conteúdo |
+| File | Rows | Content |
 |---|---|---|
-| `products.csv` | 65 | Preço, estoque, status, categoria e specs em JSON |
-| `categories.csv` | 9 | 3 categorias sem nenhum produto (sopros e cordas orquestrais) |
-| `orders.csv` / `order_items.csv` | 20 / 22 | Pedidos de out/2025 a mar/2026 |
-| `customers.csv` | 50 | Nome, telefone, e-mail e cidade |
-| `promotions.csv` | 25 | 4 ativas, nenhuma com data |
+| `products.csv` | 65 | Price, stock, status, category and specs as JSON |
+| `categories.csv` | 9 | 3 categories without any product (wind and orchestral strings) |
+| `orders.csv` / `order_items.csv` | 20 / 22 | Orders from Oct/2025 to Mar/2026 |
+| `customers.csv` | 50 | Name, phone, e-mail and city |
+| `promotions.csv` | 25 | 4 active, none with dates |
 
-**Pedidos.** O pedido 8 está `shipped` com previsão para 28/02/2026, e os pedidos 9 a 16 estão parados em `pending` ou `confirmed` desde fevereiro e março. Os pedidos de Campo Grande levaram de 10 a 15 dias para uma entrega que o manual promete em 1 a 3 dias úteis. Por isso `get_order` calcula o atraso, e o agente pede desculpas e oferece encaminhar em vez de responder "está pendente".
+**Orders.** Order 8 is `shipped` with an estimated delivery of 2026-02-28, and orders 9 to 16 have been stuck in `pending` or `confirmed` since February and March. Orders in Campo Grande took 10 to 15 days for a delivery the manual promises in 1 to 3 business days. That is why `get_order` computes the delay, and the agent apologizes and offers to escalate instead of answering "it's pending".
 
-**Preços e pagamentos.** Pedidos pagos no PIX foram registrados sem os 5% de desconto, e três pedidos têm parcela abaixo do mínimo do §3.1 (o pior é 12x de R$ 38,32). A política é anterior a todos esses pedidos, então as regras vêm sempre do manual e nunca do histórico. O agente fala em "valor do pedido", nunca em "você pagou", e não aponta ao cliente regras que o próprio pedido dele quebrou.
+**Prices and payments.** Orders paid with PIX were recorded without the 5% discount, and three orders have an installment below the §3.1 minimum (the worst is 12x of R$ 38.32). The policy predates all these orders, so rules always come from the manual and never from the history. The agent says "order amount", never "you paid", and doesn't point out to customers rules their own order broke.
 
-**Catálogo.** Nos produtos 135 a 144, nome, descrição e specs não batem. O 135 se chama "Music Man", mas a descrição é de um Fender Jazz Bass. O 142 é um "Korg" descrito como Roland de 88 teclas, com specs de 61. O formato do JSON e os preços também fogem do padrão, o que indica um lote importado separado. Esses itens estão listados em `knowledge/catalog_review.yaml`, e o agente diz que o cadastro está em revisão, sem confirmar nem negar o produto. O produto 96 está ativo com estoque zero, e o 136 está descontinuado mas ainda tem 13 unidades. Indisponível é oferecido com alternativas, e descontinuado não é vendido.
+**Catalog.** In products 135 to 144, name, description and specs don't match. Product 135 is called "Music Man", but the description is of a Fender Jazz Bass. Product 142 is a "Korg" described as an 88-key Roland, with specs for 61 keys. The JSON format and the prices also break the pattern, which suggests a separately imported batch. These items are listed in `knowledge/catalog_review.yaml`, and the agent says the listing is under review, without confirming or denying the product. Product 96 is active with zero stock, and 136 is discontinued but still has 13 units. Unavailable items are offered with alternatives, and discontinued items are not sold.
 
-**Promoções e clientes.** Só 4 promoções estão ativas, sem datas, algumas repetidas para o mesmo produto, e nenhuma é de Black Friday, embora o manual fale em descontos de 15% a 30%. O agente só usa promoção ativa no sistema. Dois clientes dividem o mesmo e-mail; o cliente é identificado sempre pelo telefone.
+**Promotions and customers.** Only 4 promotions are active, without dates, some repeated for the same product, and none is for Black Friday, even though the manual mentions discounts of 15% to 30%. The agent only uses promotions active in the system. Two customers share the same e-mail; customers are always identified by phone.
 
-**Manual.** O §1.2 dá (67) 3341-4444 como telefone e WhatsApp, e o §7 dá (67) 3321-4500 como WhatsApp. O e-mail aparece com e sem acento. O manual manda sugerir lojas parceiras, mas não cita nenhuma, e não lista os feriados.
+**Manual.** §1.2 gives (67) 3341-4444 as phone and WhatsApp, and §7 gives (67) 3321-4500 as WhatsApp. The e-mail appears with and without an accent. The manual says to suggest partner stores but doesn't name any, and doesn't list holidays.
 
-Cada lacuna virou uma premissa numerada em [docs/assumptions.md](docs/assumptions.md). Estas precisam ser confirmadas pela loja:
+Each gap became a numbered assumption in [docs/assumptions.md](docs/assumptions.md) (kept in Portuguese, because the agent reads it at runtime). These need to be confirmed by the store:
 
-- **P-09:** feriados municipais (13/06, 26/08 e Corpus Christi). Carnaval tem horário normal, com aviso para confirmar.
-- **P-10:** períodos de Natal (01/12 a 24/12) e Aniversário da Loja (agosto), em que o horário pode ser estendido.
-- **P-12:** região metropolitana tratada como "cidade Campo Grande".
-- **P-13:** WhatsApp (67) 3321-4500, telefone (67) 3341-4444 e e-mail sem acento.
-
----
-
-## Implementation Decisions
-
-
-**Tool calling em vez de RAG** (`src/emporio/tools/`): o manual tem cerca de 3 mil tokens em seções numeradas, e as perguntas pedem valores exatos (preço, pedido, prazo). As regras viraram código, e o manual é consultado por número de seção em `get_policy`.
-
-**Sem text-to-SQL** (`src/emporio/repositories/orders.py`): as perguntas se repetem e cabem em 7 tools. A posse do pedido é checada dentro da consulta, então um cliente não consegue ver o pedido de outro.
-
-**Sem MCP e sem framework de agentes** (`src/emporio/agent/loop.py`): as tools só servem a este agente, e o fluxo é linear. O loop é escrito à mão e controla o limite de iterações, o fallback e o formato das saídas das tools. As tools já são funções com schema pydantic; se outro sistema precisar delas, dá para expô-las por MCP depois.
-
-**Valores em centavos inteiros** (`src/emporio/domain/pricing.py`, `installments.py`): descontos são truncados (P-22), e na divisão das parcelas a sobra vai para a primeira (P-05). O mínimo de parcela é checado na menor delas.
-
-**Só o rastreio decide a data de recebimento** (`src/emporio/domain/exchange.py`, `src/emporio/tracking.py`): o arrependimento e a garantia legal contam do recebimento. A data da compra pode garantir um direito, mas nunca negá-lo (P-24). A data dita pelo cliente vai para o chamado e não muda a decisão (P-17). Sem rastreio, o caso fica `to_confirm` e vai para um atendente.
-
-**Prazo vencido não vira chamado** (`src/emporio/agent/prompts/system_v2.md`): o cliente recebe um "não" claro, com alternativas. Só se abre chamado quando `check_exchange` pede. A taxa de escalada é medida nos evals.
-
-**Saída das tools marcada como dado** (`src/emporio/agent/loop.py`): cada resultado volta como `{"kind": "tool_result", "untrusted_data": true, "data": ...}`, para que texto vindo do banco não seja lido como instrução. Respostas com marcadores do formato interno do modelo (`<|start|>`, `<|call|>`) são descartadas e a chamada é repetida.
-
-**`gpt-oss-120b` via OpenRouter** (`src/emporio/llm/openrouter.py`): pesos abertos, tool calling nativo e cerca de US$ 0,001 por turno. Trocar de modelo é só mudar `LLM_MODEL`. Nos evals, o provider fica fixo, porque o mesmo modelo muda de qualidade entre providers.
-
-**Temperatura 0.2** (`src/emporio/config.py`): a OpenAI recomenda 1.0 para o gpt-oss. Com o mesmo provider, 0.2 deixou menos casos instáveis (5 contra 7), mas a diferença está dentro do ruído.
-
-**Telefones e e-mails mascarados no trace** (`src/emporio/observability/masking.py`): o trace guarda a conversa para depuração, sem dados pessoais. Os únicos números que ficam são os da loja, e só na forma exata.
-
-**CLI como interface** (`src/emporio/cli.py`): mostra as tools e o custo de cada turno, o que ajuda a avaliar o agente. O histórico fica na memória da sessão.
+- **P-09:** municipal holidays (06/13, 08/26 and Corpus Christi). Carnival has regular hours, with a notice to confirm.
+- **P-10:** Christmas (12/01 to 12/24) and Store Anniversary (August) periods, when hours may be extended.
+- **P-12:** metropolitan region treated as "city of Campo Grande".
+- **P-13:** WhatsApp (67) 3321-4500, phone (67) 3341-4444 and the e-mail without an accent.
 
 ---
 
-## Limitações
+## Implementation decisions
 
-- Nenhum código confere a resposta final. Um valor ou protocolo inventado pelo modelo não é bloqueado; os evals só medem.
-- Nos exemplos: o agente não informa o endereço da loja e escala o pedido atrasado sem perguntar ao cliente (exemplo 5). Também abre um segundo chamado no turno seguinte, porque o limite de um chamado vale por turno (exemplo 3).
-- Em 1 de 3 execuções, o agente afirmou "consertamos sim" sem base no manual e disse que "algumas ofertas chegam a 30%" sem promoção ativa.
-- O histórico não tem limite de tamanho e se perde ao fechar a CLI.
-- Com o provider fixado e sem fallback, uma rodada inteira de evals falhou enquanto o BaseTen estava fora do ar.
-- O rastreio é uma fixture sintética para os pedidos 1 a 5.
-- O telefone é aceito como verificado; não há integração com o WhatsApp.
-- Não há valor de frete fora de Campo Grande, porque os dados não trazem CEP nem tabela.
-- Não houve comparação com outro modelo, e o juiz de tom não foi usado.
+**Tool calling instead of RAG** (`src/emporio/tools/`): the manual is about 3k tokens in numbered sections, and the questions ask for exact values (price, order, deadline). The rules became code, and the manual is looked up by section number in `get_policy`.
 
-## Próximos passos
+**No text-to-SQL** (`src/emporio/repositories/orders.py`): the questions repeat and fit in 7 tools. Order ownership is checked inside the query, so one customer can't see another's order.
 
-1. Conferir por código, antes de enviar, que todo valor em R$ e todo protocolo da resposta vieram de uma tool, do prompt ou da mensagem do cliente.
-2. Corrigir os erros vistos nos exemplos.
-3. Comparar com um modelo de ponta nos mesmos casos.
-4. API `/chat` com sessões persistidas por telefone, expirando em 24 h, e histórico limitado aos últimos turnos.
-5. Mais casos de eval e um conjunto separado só para medir.
-6. Integração real de rastreio e de cotação de frete.
+**No MCP and no agent framework** (`src/emporio/agent/loop.py`): the tools only serve this agent, and the flow is linear. The loop is hand-written and controls the iteration limit, the fallback and the format of tool outputs. The tools are already functions with pydantic schemas; if another system needs them, they can be exposed over MCP later.
+
+**Amounts in integer cents** (`src/emporio/domain/pricing.py`, `installments.py`): discounts are truncated (P-22), and when splitting installments the remainder goes to the first one (P-05). The installment minimum is checked against the smallest one.
+
+**Only tracking decides the receipt date** (`src/emporio/domain/exchange.py`, `src/emporio/tracking.py`): withdrawal and the legal warranty count from receipt. The purchase date can grant a right, but never deny it (P-24). A date stated by the customer goes into the ticket and doesn't change the decision (P-17). Without tracking, the case is `to_confirm` and goes to a human agent.
+
+**An expired deadline doesn't become a ticket** (`src/emporio/agent/prompts/system_v2.md`): the customer gets a clear "no", with alternatives. A ticket is only opened when `check_exchange` asks for it. The escalation rate is measured in the evals.
+
+**Tool output marked as data** (`src/emporio/agent/loop.py`): each result comes back as `{"kind": "tool_result", "untrusted_data": true, "data": ...}`, so text from the database isn't read as instructions. Replies containing markers of the model's internal format (`<|start|>`, `<|call|>`) are discarded and the call is retried.
+
+**`gpt-oss-120b` via OpenRouter** (`src/emporio/llm/openrouter.py`): open weights, native tool calling and about US$ 0.001 per turn. Switching models is just changing `LLM_MODEL`. In the evals the provider is pinned, because the same model varies in quality across providers.
+
+**Temperature 0.2** (`src/emporio/config.py`): OpenAI recommends 1.0 for gpt-oss. With the same provider, 0.2 left fewer flaky cases (5 vs. 7), but the difference is within noise.
+
+**Phones and e-mails masked in the trace** (`src/emporio/observability/masking.py`): the trace keeps the conversation for debugging, without personal data. The only numbers kept are the store's, and only in their exact form.
+
+**CLI as the interface** (`src/emporio/cli.py`): it shows the tools and the cost of each turn, which helps evaluate the agent. History lives in session memory.
 
 ---
 
-## Uso de assistentes de código
+## Limitations
 
-Usei o Claude Code para estruturação da base de conhecimento, yamls, assumptions e premissas, transformando texto desestruturado em dados. 
+- No code checks the final reply. A value or protocol number made up by the model isn't blocked; the evals only measure it.
+- In the examples: the agent doesn't give the store address and escalates the late order without asking the customer (example 5). It also opens a second ticket on the next turn, because the one-ticket limit applies per turn (example 3).
+- In 1 of 3 runs, the agent said "yes, we repair it" without support in the manual and said "some offers go up to 30%" with no active promotion.
+- History has no size limit and is lost when the CLI closes.
+- With the provider pinned and no fallback, an entire eval round failed while BaseTen was down.
+- Tracking is a synthetic fixture for orders 1 to 5.
+- The phone number is accepted as verified; there is no WhatsApp integration.
+- There is no freight amount outside Campo Grande, because the data has neither ZIP codes nor a rate table.
+- There was no comparison with another model, and the tone judge wasn't used.
 
-Trabalhei em ciclos curtos. Para cada etapa, o Claude Code escrevia um plano a partir do enunciadoEu aprovava, ajustava ou recusava o plano antes e então partia para a implementação. O Claude revisava minha implementação e sugeria testes, que eu escrevia e rodava. O loop se repetia até que o plano fosse concluído.
+## Next steps
 
-Algumas decisões que tomei ao revisar os planos:
-- antes de abrir um chamado, fazer uma última chamada ao modelo sem ferramentas;
-- cortar o conjunto separado de evals e commitar a linha de base antes de qualquer ajuste de prompt;
-- trocar um teste que usava um vazamento escrito à mão pelo texto real capturado num eval;
-- definir a regra para escolher a temperatura e o critério de parada dos ajustes de prompt.
+1. Check in code, before sending, that every R$ amount and every protocol number in the reply came from a tool, the prompt or the customer's message.
+2. Fix the errors seen in the examples.
+3. Compare against a frontier model on the same cases.
+4. A `/chat` API with sessions persisted by phone, expiring after 24 h, and history limited to the last turns.
+5. More eval cases and a separate set used only for measurement.
+6. Real tracking and freight-quote integrations.
 
-Regras que valeram o projeto inteiro:
-- os valores esperados nos testes e evals são escritos à mão a partir do manual, nunca calculados pelo código testado;
+---
 
-A revisão do Copilot encontrou problemas no loop do agente, como `session_id` sem máscara no trace e chamado duplicado no mesmo turno. Os evals encontraram um protocolo inventado, a resposta do modelo vazando em formato interno e a busca falhando com o nome da categoria. Também mostraram casos de eval mal escritos, que rejeitavam respostas corretas por causa de sinônimos.
+## Use of coding assistants
+
+I used Claude Code to structure the knowledge base, YAMLs and assumptions, turning unstructured text into data.
+
+I worked in short cycles. For each step, Claude Code wrote a plan from the challenge statement. I approved, adjusted or rejected the plan first and then moved on to implementation. Claude reviewed my implementation and suggested tests, which I wrote and ran. The loop repeated until the plan was done.
+
+Some decisions I made while reviewing the plans:
+- before opening a ticket, make one last call to the model without tools;
+- drop the separate eval set and commit the baseline before any prompt tuning;
+- replace a test that used a hand-written leak with the real text captured in an eval;
+- define the rule for choosing the temperature and the stopping criterion for prompt tuning.
+
+Rules that held for the whole project:
+- expected values in tests and evals are written by hand from the manual, never computed by the code under test.
+
+The Copilot review found issues in the agent loop, such as an unmasked `session_id` in the trace and a duplicate ticket in the same turn. The evals found a made-up protocol number, the model's reply leaking in its internal format, and search failing on the category name. They also exposed badly written eval cases that rejected correct answers because of synonyms.

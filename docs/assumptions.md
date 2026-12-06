@@ -1,17 +1,21 @@
-# Premissas
+# Premissas (Assumptions)
 
-Leituras adotadas onde o Manual de Políticas ([`knowledge/policies.md`](../knowledge/policies.md))
-é omisso, ambíguo ou contraditório, ou onde os dados não trazem a informação. 
+> This file stays in Portuguese on purpose: the agent loads it at runtime
+> (`src/emporio/tools/policy_book.py`), parses the field names below and passes the
+> assumption text to the model through `get_policy`.
 
-**Onde há premissa, ela prevalece sobre a leitura literal.**
+Readings adopted where the Policy Manual ([`knowledge/policies.md`](../knowledge/policies.md))
+is silent, ambiguous or contradictory, or where the data lacks the information.
 
-Cada premissa aponta para o teste que a fixa, que implementa a regra. 
-Até lá, o campo diz `pendente`.
+**Where there is an assumption, it takes precedence over the literal reading.**
 
-**Status:** `adotada`, ou `a confirmar pela loja`
+Each assumption points to the test that pins it down and implements the rule.
+Until then, the field says `pendente`.
 
-Formato fixo de cada item, para busca com `rg "^ID: P-xx" -A4`: ID, Seção, Status, Teste,
-Premissa, Motivo.
+**Status:** `adotada` (adopted), or `a confirmar pela loja` (to be confirmed by the store)
+
+Fixed format for each item, searchable with `rg "^ID: P-xx" -A4`: ID, Seção (section), Status,
+Teste (test), Premissa (assumption), Motivo (reason).
 
 ---
 
